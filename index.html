@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinic Appointment System</title>
+    <style>
+        :root {
+            --primary: #0284c7;
+            --primary-hover: #0369a1;
+            --bg-color: #f0f9ff;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --danger: #ef4444;
+            --success: #10b981;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); line-height: 1.6; transition: 0.3s; }
+        
+        header { background-color: var(--primary); color: white; padding: 1.5rem 1rem; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        header h1 { font-size: 1.8rem; margin-bottom: 0.2rem; }
+        header p { font-size: 0.95rem; opacity: 0.9; }
+
+        .container { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+        .card { background: var(--card-bg); border-radius: 12px; padding: 2rem; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 2rem; }
+        
+        .form-group { margin-bottom: 1.2rem; }
+        label { display: block; font-weight: 600; margin-bottom: 0.4rem; font-size: 0.95rem; }
+        label span.req { color: var(--danger); }
+        
+        input[type="text"], input[type="tel"], input[type="date"], input[type="time"], input[type="password"], textarea {
+            width: 100%; padding: 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; outline: none;
+        }
+        input:focus, textarea:focus { border-color: var(--primary); }
+
+        /* Slots Grid */
+        .slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 0.5rem; }
+        .slot-btn {
+            padding: 0.6rem; border: 1px solid var(--primary); background: white; color: var(--primary);
+            border-radius: 6px; cursor: pointer; font-weight: 600; text-align: center; transition: 0.2s; font-size: 0.85rem;
+        }
+        .slot-btn:hover:not(:disabled) { background: var(--bg-color); }
+        .slot-btn.selected { background: var(--primary); color: white; }
+        .slot-btn:disabled { border-color: #cbd5e1; background: #f1f5f9; color: #94a3b8; cursor: not-allowed; text-decoration: line-through; }
+
+        .btn {
+            background: var(--primary); color: white; border: none; padding: 0.85rem 1.5rem;
+            border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%; transition: 0.2s;
+        }
+        .btn:hover { background: var(--primary-hover); }
+        .btn-danger { background: var(--danger); width: auto; padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+        .btn-sm { width: auto; padding: 0.5rem 1rem; font-size: 0.9rem; }
+
+        .alert { padding: 1rem; border-radius: 8px; margin-bottom: 1rem; font-weight: 500; display: none; }
+        .alert-success { background: #d1fae5; color: #065f46; border: 1px solid #34d399; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+        .off-banner { background: #fef3c7; color: #92400e; padding: 1.5rem; border-radius: 8px; text-align: center; font-weight: 600; border: 1px solid #f59e0b; }
+
+        /* Admin Styles */
+        .hidden { display: none !important; }
+        .admin-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 1rem; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+        @media (max-width: 650px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }
+        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f8fafc; font-weight: 600; }
+
+        footer { text-align: center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem; }
+        .admin-link { color: var(--text-muted); text-decoration: underline; cursor: pointer; background: none; border: none; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1 id="clinicTitleDisplay">City Care Medical Clinic</h1>
+        <p id="clinicSubDisplay">Online Patient Appointment Portal (Mon - Sat | 7:30 PM - 11:30 PM)</p>
+    </header>
+
+    <div class="container">
+        <!-- PUBLIC BOOKING SECTION -->
+        <div id="publicSection" class="card">
+            <h2 style="margin-bottom: 1rem;">Book Your Appointment</h2>
+            <div id="bookingAlert" class="alert"></div>
+
+            <form id="bookingForm">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Patient Name <span class="req">*</span></label>
+                        <input type="text" id="pName" placeholder="Enter full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Phone Number (Min 11 Digits) <span class="req">*</span></label>
+                        <input type="tel" id="pPhone" placeholder="03001234567" minlength="11" maxlength="15" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Select Day / Date <span class="req">*</span></label>
+                    <input type="date" id="pDate" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Select Available Time Slot (10 Mins) <span class="req">*</span></label>
+                    <div id="slotsContainer" class="slots-grid"></div>
+                    <input type="hidden" id="selectedTime" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Note / Symptoms (Optional)</label>
+                    <textarea id="pNote" rows="2" placeholder="Any specific issue or message for doctor..."></textarea>
+                </div>
+
+                <button type="submit" class="btn">Confirm Appointment</button>
+            </form>
+        </div>
+
+        <!-- ADMIN LOGIN MODAL/CARD -->
+        <div id="loginSection" class="card hidden" style="max-width: 400px; margin: 2rem auto;">
+            <h2 style="margin-bottom: 1rem;">Admin Panel Login</h2>
+            <div class="form-group">
+                <label>Enter Admin Password</label>
+                <input type="password" id="adminPassInput" placeholder="Default: admin123">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button type="button" class="btn" onclick="checkLogin()">Login</button>
+                <button type="button" class="btn" style="background:#64748b;" onclick="showPublic()">Cancel</button>
+            </div>
+        </div>
+
+        <!-- ADMIN DASHBOARD SECTION -->
+        <div id="adminSection" class="hidden">
+            <div class="card">
+                <div class="admin-nav">
+                    <h2>Clinic Admin Dashboard</h2>
+                    <button class="btn btn-sm" style="background:#64748b;" onclick="showPublic()">Back to Public Page</button>
+                </div>
+
+                <div id="adminAlert" class="alert alert-success"></div>
+
+                <!-- 1. Theme & Clinic Settings -->
+                <div class="grid-2">
+                    <div>
+                        <h3>1. Theme & Branding</h3>
+                        <div class="form-group" style="margin-top:0.8rem;">
+                            <label>Clinic Name</label>
+                            <input type="text" id="setClinicName">
+                        </div>
+                        <div style="display: flex; gap: 15px;">
+                            <div class="form-group">
+                                <label>Primary Color</label>
+                                <input type="color" id="setPrimaryColor" style="height:40px; width:80px; cursor:pointer;">
+                            </div>
+                            <div class="form-group">
+                                <label>Background Color</label>
+                                <input type="color" id="setBgColor" style="height:40px; width:80px; cursor:pointer;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. Regular Timings Control -->
+                    <div>
+                        <h3>2. Regular Daily Timings</h3>
+                        <div class="grid-2" style="margin-top:0.8rem;">
+                            <div class="form-group">
+                                <label>Start Time</label>
+                                <input type="time" id="setStartTime">
+                            </div>
+                            <div class="form-group">
+                                <label>End Time</label>
+                                <input type="time" id="setEndTime">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Minutes Per Patient</label>
+                            <input type="text" id="setSlotDuration" value="10" readonly style="background:#f1f5f9;">
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-sm" onclick="saveGeneralSettings()">Save Settings & Theme</button>
+            </div>
+
+            <!-- 3. Special Day Off or Short Timing Override -->
+            <div class="card">
+                <h3>3. Specific Date Control (Leave / Short Timings)</h3>
+                <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;">Agar kisi din doctor ne chutti karni ho ya kam waqt ke liye aana ho to yahan set karein:</p>
+                
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Select Date</label>
+                        <input type="date" id="ovDate">
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select id="ovType" style="width:100%; padding:0.75rem; border-radius:8px; border:1px solid #cbd5e1;" onchange="toggleOvTimes()">
+                            <option value="off">Full Day OFF (Leave)</option>
+                            <option value="custom">Short / Custom Timings</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="ovTimeInputs" class="grid-2 hidden">
+                    <div class="form-group">
+                        <label>Custom Start Time</label>
+                        <input type="time" id="ovStart" value="20:00">
+                    </div>
+                    <div class="form-group">
+                        <label>Custom End Time</label>
+                        <input type="time" id="ovEnd" value="22:00">
+                    </div>
+                </div>
+
+                <button class="btn btn-sm" onclick="addOverride()">Apply Date Rule</button>
+
+                <div id="overridesList" style="margin-top:1rem;"></div>
+            </div>
+
+            <!-- 4. All Appointments List -->
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <h3>4. All Patient Appointments</h3>
+                    <input type="date" id="filterApptDate" style="width:auto;" onchange="renderAppointments()">
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Patient Name</th>
+                                <th>Phone</th>
+                                <th>Note</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="appointmentsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2026 Clinic Appointment System | <button class="admin-link" onclick="showLogin()">Admin Login</button></p>
+    </footer>
+
+    <script>
+        // Default Settings (7:30 PM = 19:30, 11:30 PM = 23:30)
+        const defaultSettings = {
+            clinicName: "City Care Medical Clinic",
+            primaryColor: "#0284c7",
+            bgColor: "#f0f9ff",
+            startTime: "19:30",
+            endTime: "23:30",
+            slotDuration: 10
+        };
+
+        let settings = JSON.parse(localStorage.getItem('clinic_settings')) || defaultSettings;
+        let appointments = JSON.parse(localStorage.getItem('clinic_appointments')) || [];
+        let overrides = JSON.parse(localStorage.getItem('clinic_overrides')) || {};
+
+        // Initialize App
+        function init() {
+            applyTheme();
+            const today = new Date().toISOString().split('T')[0];
+            const dateInput = document.getElementById('pDate');
+            dateInput.min = today;
+            dateInput.value = today;
+            generateSlots();
+        }
+
+        function applyTheme() {
+            document.documentElement.style.setProperty('--primary', settings.primaryColor);
+            document.documentElement.style.setProperty('--primary-hover', settings.primaryColor);
+            document.documentElement.style.setProperty('--bg-color', settings.bgColor);
+            document.getElementById('clinicTitleDisplay').innerText = settings.clinicName;
+            
+            const start12 = formatTime12(settings.startTime);
+            const end12 = formatTime12(settings.endTime);
+            document.getElementById('clinicSubDisplay').innerText = `Online Patient Appointment Portal (Mon - Sat | ${start12} - ${end12})`;
+        }
+
+        // Convert 24h "19:30" to 12h "07:30 PM"
+        function formatTime12(time24) {
+            let [h, m] = time24.split(':').map(Number);
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
+        }
+
+        // Generate 10-min Slots
+        function generateSlots() {
+            const selectedDate = document.getElementById('pDate').value;
+            const container = document.getElementById('slotsContainer');
+            document.getElementById('selectedTime').value = '';
+            container.innerHTML = '';
+
+            if (!selectedDate) return;
+
+            // Check Sunday (0 = Sunday)
+            const dayOfWeek = new Date(selectedDate + 'T00:00:00').getDay();
+            if (dayOfWeek === 0) {
+                container.innerHTML = `<div class="off-banner" style="grid-column: 1/-1;">Clinic is OFF on Sunday. Please select another day.</div>`;
+                return;
+            }
+
+            // Check Admin Date Overrides
+            let startStr = settings.startTime;
+            let endStr = settings.endTime;
+
+            if (overrides[selectedDate]) {
+                if (overrides[selectedDate].type === 'off') {
+                    container.innerHTML = `<div class="off-banner" style="grid-column: 1/-1;">Doctor is on Leave on this date. Please select another day.</div>`;
+                    return;
+                } else if (overrides[selectedDate].type === 'custom') {
+                    startStr = overrides[selectedDate].start;
+                    endStr = overrides[selectedDate].end;
+                }
+            }
+
+            let [startH, startM] = startStr.split(':').map(Number);
+            let [endH, endM] = endStr.split(':').map(Number);
+
+            let startTotalMins = startH * 60 + startM;
+            let endTotalMins = endH * 60 + endM;
+
+            // Booked slots for this date
+            const bookedTimes = appointments
+                .filter(a => a.date === selectedDate)
+                .map(a => a.time);
+
+            let count = 0;
+            for (let mins = startTotalMins; mins < endTotalMins; mins += 10) {
+                const h = Math.floor(mins / 60);
+                const m = mins % 60;
+                const time24 = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+                const time12 = formatTime12(time24);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'slot-btn';
+                btn.innerText = time12;
+
+                if (bookedTimes.includes(time12)) {
+                    btn.disabled = true;
+                    btn.title = "Already Booked";
+                } else {
+                    btn.onclick = () => {
+                        document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('selected'));
+                        btn.classList.add('selected');
+                        document.getElementById('selectedTime').value = time12;
+                    };
+                }
+                container.appendChild(btn);
+                count++;
+            }
+
+            if (count === 0) {
+                container.innerHTML = `<p style="color:var(--danger); grid-column:1/-1;">No slots available for selected timings.</p>`;
+            }
+        }
+
+        document.getElementById('pDate').addEventListener('change', generateSlots);
+
+        // Handle Booking Submission
+        document.getElementById('bookingForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('pName').value.trim();
+            const phone = document.getElementById('pPhone').value.replace(/\D/g, '');
+            const date = document.getElementById('pDate').value;
+            const time = document.getElementById('selectedTime').value;
+            const note = document.getElementById('pNote').value.trim();
+
+            if (phone.length < 11) {
+                showAlert('bookingAlert', 'Phone number must be at least 11 digits!', 'error');
+                return;
+            }
+            if (!time) {
+                showAlert('bookingAlert', 'Please select an available time slot!', 'error');
+                return;
+            }
+
+            const newAppt = {
+                id: Date.now(),
+                name,
+                phone: document.getElementById('pPhone').value.trim(),
+                date,
+                time,
+                note
+            };
+
+            appointments.push(newAppt);
+            localStorage.setItem('clinic_appointments', JSON.stringify(appointments));
+
+            showAlert('bookingAlert', `Appointment Confirmed for ${name} on ${date} at ${time}!`, 'success');
+            this.reset();
+            document.getElementById('pDate').value = date;
+            generateSlots();
+        });
+
+        function showAlert(elId, msg, type) {
+            const el = document.getElementById(elId);
+            el.innerText = msg;
+            el.className = `alert alert-${type}`;
+            el.style.display = 'block';
+            setTimeout(() => { el.style.display = 'none'; }, 5000);
+        }
+
+        // Navigation Functions
+        function showLogin() {
+            document.getElementById('publicSection').classList.add('hidden');
+            document.getElementById('adminSection').classList.add('hidden');
+            document.getElementById('loginSection').classList.remove('hidden');
+        }
+
+        function showPublic() {
+            document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('adminSection').classList.add('hidden');
+            document.getElementById('publicSection').classList.remove('hidden');
+            generateSlots();
+        }
+
+        function checkLogin() {
+            const pass = document.getElementById('adminPassInput').value;
+            if (pass === 'admin123') {
+                document.getElementById('adminPassInput').value = '';
+                document.getElementById('loginSection').classList.add('hidden');
+                document.getElementById('adminSection').classList.remove('hidden');
+                loadAdminData();
+            } else {
+                alert('Wrong Password! (Default is: admin123)');
+            }
+        }
+
+        // Admin Panel Functions
+        function loadAdminData() {
+            document.getElementById('setClinicName').value = settings.clinicName;
+            document.getElementById('setPrimaryColor').value = settings.primaryColor;
+            document.getElementById('setBgColor').value = settings.bgColor;
+            document.getElementById('setStartTime').value = settings.startTime;
+            document.getElementById('setEndTime').value = settings.endTime;
+            renderOverrides();
+            renderAppointments();
+        }
+
+        function saveGeneralSettings() {
+            settings.clinicName = document.getElementById('setClinicName').value;
+            settings.primaryColor = document.getElementById('setPrimaryColor').value;
+            settings.bgColor = document.getElementById('setBgColor').value;
+            settings.startTime = document.getElementById('setStartTime').value;
+            settings.endTime = document.getElementById('setEndTime').value;
+
+            localStorage.setItem('clinic_settings', JSON.stringify(settings));
+            applyTheme();
+            showAlert('adminAlert', 'Theme & Clinic Timings Updated!', 'success');
+        }
+
+        function toggleOvTimes() {
+            const type = document.getElementById('ovType').value;
+            document.getElementById('ovTimeInputs').classList.toggle('hidden', type === 'off');
+        }
+
+        function addOverride() {
+            const date = document.getElementById('ovDate').value;
+            const type = document.getElementById('ovType').value;
+            if (!date) return alert('Please select a date first.');
+
+            if (type === 'off') {
+                overrides[date] = { type: 'off' };
+            } else {
+                overrides[date] = {
+                    type: 'custom',
+                    start: document.getElementById('ovStart').value,
+                    end: document.getElementById('ovEnd').value
+                };
+            }
+            localStorage.setItem('clinic_overrides', JSON.stringify(overrides));
+            renderOverrides();
+            showAlert('adminAlert', `Date rule saved for ${date}`, 'success');
+        }
+
+        function removeOverride(date) {
+            delete overrides[date];
+            localStorage.setItem('clinic_overrides', JSON.stringify(overrides));
+            renderOverrides();
+        }
+
+        function renderOverrides() {
+            const list = document.getElementById('overridesList');
+            const keys = Object.keys(overrides);
+            if (keys.length === 0) {
+                list.innerHTML = '<p style="font-size:0.85rem; color:#64748b;">No special leave or short-timing rules active.</p>';
+                return;
+            }
+            list.innerHTML = keys.map(d => {
+                const rule = overrides[d];
+                const desc = rule.type === 'off' ? 'FULL DAY OFF' : `Custom: ${formatTime12(rule.start)} - ${formatTime12(rule.end)}`;
+                return `<div style="display:flex; justify-content:space-between; background:#f8fafc; padding:0.5rem 1rem; border-radius:6px; margin-bottom:5px; border:1px solid #e2e8f0;">
+                    <span><strong>${d}</strong>: ${desc}</span>
+                    <button class="btn btn-danger" onclick="removeOverride('${d}')">Remove</button>
+                </div>`;
+            }).join('');
+        }
+
+        function renderAppointments() {
+            const filterDate = document.getElementById('filterApptDate').value;
+            const tbody = document.getElementById('appointmentsTableBody');
+            
+            let filtered = appointments;
+            if (filterDate) {
+                filtered = appointments.filter(a => a.date === filterDate);
+            }
+
+            // Sort by date & time
+            filtered.sort((a, b) => a.date.localeCompare(b.date));
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#64748b;">No appointments found.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(a => `
+                <tr>
+                    <td>${a.date}</td>
+                    <td><strong>${a.time}</strong></td>
+                    <td>${a.name}</td>
+                    <td>${a.phone}</td>
+                    <td>${a.note || '-'}</td>
+                    <td><button class="btn btn-danger" onclick="deleteAppt(${a.id})">Cancel</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function deleteAppt(id) {
+            if (!confirm('Are you sure you want to cancel this appointment?')) return;
+            appointments = appointments.filter(a => a.id !== id);
+            localStorage.setItem('clinic_appointments', JSON.stringify(appointments));
+            renderAppointments();
+        }
+
+        init();
+    </script>
+</body>
+</html>
